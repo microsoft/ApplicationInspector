@@ -182,6 +182,68 @@ public class TextContainer
     }
 
     /// <summary>
+    ///     Maps a single XML text node to its original source, accounting for XML newline normalization.
+    /// </summary>
+    private Boundary? GetXmlTextBoundary(XObject obj, string value)
+    {
+        var text = obj as XText;
+        if (obj is XElement element && element.FirstNode == element.LastNode)
+        {
+            text = element.FirstNode as XText;
+        }
+
+        if (text is null || text is not IXmlLineInfo lineInfo || !lineInfo.HasLineInfo())
+        {
+            return null;
+        }
+
+        var line = lineInfo.LineNumber;
+        var column = lineInfo.LinePosition;
+        if (line <= 0 || line >= LineStarts.Count || column <= 0)
+        {
+            return null;
+        }
+
+        var sourceStart = (long)LineStarts[line] + column - 1;
+        if (sourceStart < 0 || sourceStart >= FullContent.Length)
+        {
+            return null;
+        }
+
+        var sourceEnd = (int)sourceStart;
+        if (value.Length <= FullContent.Length - sourceEnd &&
+            FullContent.AsSpan(sourceEnd, value.Length).SequenceEqual(value.AsSpan()))
+        {
+            return new Boundary { Index = sourceEnd, Length = value.Length };
+        }
+
+        foreach (var character in value)
+        {
+            if (sourceEnd >= FullContent.Length)
+            {
+                return null;
+            }
+
+            var sourceCharacter = FullContent[sourceEnd++];
+            if (sourceCharacter == '\r')
+            {
+                if (sourceEnd < FullContent.Length && FullContent[sourceEnd] == '\n')
+                {
+                    sourceEnd++;
+                }
+                sourceCharacter = '\n';
+            }
+
+            if (sourceCharacter != character)
+            {
+                return null;
+            }
+        }
+
+        return new Boundary { Index = (int)sourceStart, Length = sourceEnd - (int)sourceStart };
+    }
+
+    /// <summary>
     ///     Try to process an XObject using line info for precise boundary detection.
     /// </summary>
     /// <param name="obj">The XObject to process</param>
@@ -190,6 +252,14 @@ public class TextContainer
     /// <returns>True if the object was successfully processed and a boundary was yielded</returns>
     private IEnumerable<(string, Boundary)> TryProcessWithLineInfo(XObject obj, string value, HashSet<int> usedElementPositions)
     {
+        if (GetXmlTextBoundary(obj, value) is { } textBoundary)
+        {
+            usedElementPositions.Add(textBoundary.Index);
+            // Literal and regex matching must use the same source text so CRLF does not shift match offsets.
+            yield return (GetBoundaryText(textBoundary), textBoundary);
+            yield break;
+        }
+
         if (!(obj is IXmlLineInfo li && li.HasLineInfo()))
         {
             yield break;
