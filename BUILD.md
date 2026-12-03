@@ -36,4 +36,13 @@ dotnet publish -c Release -r osx-x64
   dotnet build -c Release
 ```
 
+### HTML report tests
+
+The profile-page JavaScript tests use Node.js's built-in test runner (Node.js 20 or later),
+without npm dependencies:
+
+```bash
+node --test AppInspector.Tests/Html/profile.test.cjs
+```
+
  

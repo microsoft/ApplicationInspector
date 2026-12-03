@@ -254,21 +254,13 @@ class TemplateInsertion {
                 return;
             }
 
-            let foundTag = false;
             const targetRegex = new RegExp(targetRegexValue, 'i');
 
-            // We have a target, treated as a regular expression.
-            // We're goint to go through all results (this.md) and if it contains
-            // a tag that matches what we're looking for, we'll keep that icon visible.
-            search_loop:
-                for (let match of this.md) {
-                    for (let tag of match.tags) {
-                        if (targetRegex.exec(tag)) {
-                            foundTag = true;        // We have at least one match for this icon
-                            break search_loop;
-                        }
-                    }
-                }
+            // Tags-only reports retain unique tags but omit detailed matches.
+            // Keep detailed matching for full reports, including mixed metric/feature tags.
+            const foundTag = this.md.length
+                ? this.md.some(match => match.tags.some(tag => targetRegex.test(tag)))
+                : this.mt.uniqueTags.some(tag => targetRegex.test(tag));
             if (!foundTag) {
                 $(elt).addClass('disabled');
             }
