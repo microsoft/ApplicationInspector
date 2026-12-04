@@ -705,7 +705,7 @@ public class AnalyzeCommand
                         var contextLines = _options.TagsOnly ? -1 : _options.ContextLines;
                         var ignoredTags = _options.TagsOnly ? _metaDataHelper.UniqueTags.Keys :
                             _options.MaxNumMatchesPerTag > 0 ? _metaDataHelper.UniqueTags
-                                .Where(x => x.Value < _options.MaxNumMatchesPerTag).Select(x => x.Key) : null;
+                                .Where(x => x.Value >= _options.MaxNumMatchesPerTag).Select(x => x.Key) : null;
 
                         // One file failing must not abandon the rest of the scan.
                         try
