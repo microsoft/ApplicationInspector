@@ -299,6 +299,57 @@ buy@tacos.com
             result.Metadata.Matches.Count(x => x.Tags?.Contains("Test.Tags.Windows") ?? false));
     }
 
+    [Theory]
+    [InlineData(false, 0, 3, 2)]
+    [InlineData(false, 1, 1, 1)]
+    [InlineData(false, 2, 2, 2)]
+    [InlineData(false, 3, 3, 2)]
+    [InlineData(false, 9999, 3, 2)]
+    [InlineData(true, 0, 3, 2)]
+    [InlineData(true, 1, 1, 1)]
+    [InlineData(true, 2, 2, 2)]
+    [InlineData(true, 3, 3, 2)]
+    [InlineData(true, 9999, 3, 2)]
+    public async Task MaxNumMatchesAcrossFiles(bool useAsync, int maximumMatches, int expectedWindows,
+        int expectedLinux)
+    {
+        var directory = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var contents = new[] { "windows", "windows linux", "windows linux" };
+            var paths = contents.Select((content, index) =>
+            {
+                var path = Path.Combine(directory, $"sample-{index}.js");
+                File.WriteAllText(path, content);
+                return path;
+            }).ToArray();
+
+            AnalyzeOptions options = new()
+            {
+                SourcePath = paths,
+                MaxNumMatchesPerTag = maximumMatches,
+                CustomRulesPath = testRulesPath,
+                IgnoreDefaultRules = true,
+                SingleThread = true
+            };
+            AnalyzeCommand command = new(options, factory);
+            var result = useAsync ? await command.GetResultAsync() : command.GetResult();
+
+            Assert.Equal(AnalyzeResult.ExitCode.Success, result.ResultCode);
+            Assert.Equal(3, result.Metadata.Files.Count);
+            Assert.Equal(expectedWindows,
+                result.Metadata.Matches.Count(x => x.Tags?.Contains("Test.Tags.Windows") ?? false));
+            Assert.Equal(expectedLinux,
+                result.Metadata.Matches.Count(x => x.Tags?.Contains("Test.Tags.Linux") ?? false));
+            Assert.Equal(expectedWindows + expectedLinux, result.Metadata.TotalMatchesCount);
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
+
     /// <summary>
     ///     Ensure that an exception is thrown when a source file does not exist
     /// </summary>
